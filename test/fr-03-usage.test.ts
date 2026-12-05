@@ -95,7 +95,7 @@ describe('FR-03 record usage (D2, D6, D7, D10, D13)', () => {
     const result = recordUsage(db(), { ...EVT_1, inputTokens: 0, outputTokens: 500_000 });
 
     expect(result.balanceMicro).toBe(-2000n * T);
-    expect(getBalance(db(), { accountId: ACME })).toEqual({ accountId: ACME, balanceMicro: -2000n * T, overdrawn: true });
+    expect(getBalance(db(), { accountId: ACME })).toMatchObject({ accountId: ACME, balanceMicro: -2000n * T, overdrawn: true });
   });
 
   it('D10: the same event ID on two accounts is two separate events', () => {

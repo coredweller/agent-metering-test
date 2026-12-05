@@ -1,5 +1,5 @@
 /** Input checks shared by the core operations. All throw INVALID_INPUT or ACCOUNT_NOT_FOUND. */
-import { accountExists, type Db, LIMITS } from '../db/index.js';
+import { type AccountRow, type Db, findAccount, LIMITS } from '../db/index.js';
 import { DomainError, invalidInput } from './errors.js';
 import type { AccountId } from './ids.js';
 
@@ -36,11 +36,13 @@ export function wholeNumberInRange(raw: number, field: string, min: number, max:
 }
 
 /** D16: only a grant creates an account; everything else needs it to exist. */
-export function requireAccount(db: Db, accountId: AccountId): void {
-  if (!accountExists(db, accountId)) {
+export function requireAccount(db: Db, accountId: AccountId): AccountRow {
+  const account = findAccount(db, accountId);
+  if (account === null) {
     throw new DomainError(
       'ACCOUNT_NOT_FOUND',
       `Account "${accountId}" does not exist. Account IDs are case-sensitive; an account is created by its first grant.`,
     );
   }
+  return account;
 }

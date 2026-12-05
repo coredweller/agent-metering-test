@@ -14,7 +14,7 @@ describe('FR-01 grant tokens (UC-01, D16)', () => {
     expect(result.replayed).toBe(false);
     expect(result.grant).toMatchObject({ kind: 'grant', accountId: ACME, amountMicro: 1000n * T, seq: 1 });
     expect(result.balanceMicro).toBe(1000n * T);
-    expect(getBalance(db(), { accountId: ACME })).toEqual({ accountId: ACME, balanceMicro: 1000n * T, overdrawn: false });
+    expect(getBalance(db(), { accountId: ACME })).toMatchObject({ accountId: ACME, balanceMicro: 1000n * T, overdrawn: false });
   });
 
   it('a second grant adds to the existing account without creating another', () => {
@@ -89,7 +89,7 @@ describe('FR-01 grant tokens (UC-01, D16)', () => {
     grant(db(), { accountId: ACME, amount: '1000' });
     correct(db(), { accountId: ACME, entrySeq: 1, targetAmount: '0', reason: 'granted in error' });
 
-    expect(getBalance(db(), { accountId: ACME })).toEqual({ accountId: ACME, balanceMicro: 0n, overdrawn: false });
+    expect(getBalance(db(), { accountId: ACME })).toMatchObject({ accountId: ACME, balanceMicro: 0n, overdrawn: false });
     expect(tableCounts(db()).accounts).toBe(1);
   });
 

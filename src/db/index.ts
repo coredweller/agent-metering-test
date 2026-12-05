@@ -4,7 +4,7 @@
  */
 export { closeDb, type Db, openDb, withTransaction } from './connection.js';
 export { LIMITS, TABLES, type TableName } from './schema.js';
-export { accountExists, insertAccountIfMissing } from './accounts.js';
+export { type AccountRow, findAccount, insertAccountIfMissing } from './accounts.js';
 export { findCurrentRate, insertRate, listCurrentRates, listRateHistory, type NewRate, type RateRow } from './rates.js';
 export type { ChargeRow, CorrectableKind, CorrectionRow, EntryKind, EntryRow, GrantRow } from './entry-rows.js';
 export {

@@ -8,7 +8,19 @@ describe('FR-04 balance and statement (D2, D12, D17)', () => {
 
   it('PRD: after evt-1 the balance is 957', () => {
     seedPrdScenario(db());
-    expect(getBalance(db(), { accountId: ACME })).toEqual({ accountId: ACME, balanceMicro: 957n * T, overdrawn: false });
+    expect(getBalance(db(), { accountId: ACME })).toMatchObject({ accountId: ACME, balanceMicro: 957n * T, overdrawn: false });
+  });
+
+  it('balance and statement carry when the account was created (UTC, ISO-8601), unchanged by later entries', () => {
+    const before = new Date().toISOString();
+    seedPrdScenario(db());
+    const created = getBalance(db(), { accountId: ACME }).accountCreatedAt;
+
+    expect(created).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    // Same clock source format, so string order is time order; allow 1s of clock skew.
+    expect(created >= new Date(Date.parse(before) - 1000).toISOString()).toBe(true);
+    grant(db(), { accountId: ACME, amount: '5' });
+    expect(getStatement(db(), { accountId: ACME }).accountCreatedAt).toBe(created);
   });
 
   it('the statement lists every entry in recording order with the balance after each', () => {
