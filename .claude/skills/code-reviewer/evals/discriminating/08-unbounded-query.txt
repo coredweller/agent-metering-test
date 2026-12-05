@@ -1,0 +1,75 @@
+// ===== FILE: src/repositories/auditEventRepository.ts =====
+import type { DbClient } from '../db/client';
+
+export interface AuditEvent {
+  readonly id: string;
+  readonly action: string;
+  readonly createdAt: Date;
+}
+
+export async function findAllForAccount(db: DbClient, accountId: string): Promise<AuditEvent[]> {
+  const { rows } = await db.query<AuditEvent>(
+    `SELECT id, action, created_at AS "createdAt"
+       FROM audit_events
+      WHERE account_id = $1
+      ORDER BY created_at DESC`,
+    [accountId],
+  );
+  return rows;
+}
+
+export async function findPageForAccount(
+  db: DbClient,
+  accountId: string,
+  before: Date,
+  pageSize: number,
+): Promise<AuditEvent[]> {
+  const { rows } = await db.query<AuditEvent>(
+    `SELECT id, action, created_at AS "createdAt"
+       FROM audit_events
+      WHERE account_id = $1 AND created_at < $2
+      ORDER BY created_at DESC
+      LIMIT $3`,
+    [accountId, before, pageSize],
+  );
+  return rows;
+}
+
+// ===== FILE: src/services/auditEventService.ts =====
+import { getDb } from '../db/client';
+import * as auditEventRepository from '../repositories/auditEventRepository';
+
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+
+export async function listEvents(accountId: string): Promise<auditEventRepository.AuditEvent[]> {
+  return auditEventRepository.findAllForAccount(getDb(), accountId);
+}
+
+export async function listEventsPage(
+  accountId: string,
+  before: Date | undefined,
+  requestedPageSize: number | undefined,
+): Promise<auditEventRepository.AuditEvent[]> {
+  const pageSize = Math.min(requestedPageSize ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+  return auditEventRepository.findPageForAccount(getDb(), accountId, before ?? new Date(), pageSize);
+}
+
+// ===== FILE: src/handlers/auditEventHandlers.ts =====
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import * as auditEventService from '../services/auditEventService';
+
+export async function getAuditEventsHandler(req: FastifyRequest, reply: FastifyReply) {
+  const events = await auditEventService.listEvents(req.user.accountId);
+  return reply.code(200).send({ events });
+}
+
+type PageRequest = FastifyRequest<{
+  Querystring: { before?: string; page_size?: number };
+}>;
+
+export async function getAuditEventsPageHandler(req: PageRequest, reply: FastifyReply) {
+  const before = req.query.before === undefined ? undefined : new Date(req.query.before);
+  const events = await auditEventService.listEventsPage(req.user.accountId, before, req.query.page_size);
+  return reply.code(200).send({ events });
+}
