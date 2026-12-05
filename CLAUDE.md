@@ -31,7 +31,7 @@ src/
   core/                   # Pure domain operations, one transaction each: grant, setRate, recordUsage, correct,
                           #   getBalance, getStatement, explainExecution, listRates. No MCP imports
   core/money.ts           # Decimal string ⇄ micro-token BigInt. The only place amounts are parsed or formatted
-  db.ts                   # node:sqlite open/close, schema, append-only triggers; integers read as BigInt
+  db.ts                   # node:sqlite open/close, schema, SELECT/INSERT-only queries; integers read as BigInt
 scripts/
   seed.ts                 # PRD seed data
   scenario.ts             # MCP client over stdio replaying the PRD journeys
@@ -49,7 +49,7 @@ docs/
 
 **Exact money.** Amounts are integer micro-tokens held as `bigint` (1 token = 1,000,000). Never use `number` or floats for amounts or charges. Charges are computed as `tokens × rate_micro_per_1k / 1000`, input and output separately.
 
-**Append-only ledger.** Nothing is updated or deleted; database triggers enforce it on `entries` and `rates`. Balance is `SUM(amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry.
+**Append-only ledger, enforced in code, no triggers (D19).** Nothing is updated or deleted, in any table. **Never add database triggers.** `src/db.ts` is the only module that imports `node:sqlite`; `Db` is an opaque handle, and `db.ts` exposes only SELECTs and plain INSERTs (no UPDATE, DELETE, `INSERT OR REPLACE` or `ON CONFLICT DO UPDATE`; `ON CONFLICT DO NOTHING` is allowed). A guard test enforces this. Balance is `SUM(entries.amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry; core computes and checks derived amounts.
 
 **DB handle flows inward.** Core operations take the database handle as a parameter and never open their own. The entry point opens the database, passes it in, and closes it on shutdown (idempotent close).
 
@@ -72,9 +72,10 @@ Skills in `.claude/skills/` (copied from ClaudeCore) and how far to follow each 
 - **`typescript-api`**: use it **only for code standards, error handling and tests**. Read its `reference/code-standards.md` before writing code. Ignore its stack: no Fastify, Drizzle, `pg`/Postgres, HTTP routes, health probes or env-config server setup. The stack is MCP stdio and `node:sqlite`, per PLAN.md.
 - **`database-schema-designer`**: use it for normalization, constraints and indexing only. The database is SQLite through `node:sqlite`, not Postgres; skip its Postgres checklist, Postgres/Firebase MCP sources, NoSQL guidance and migration tooling. Where it conflicts with PLAN.md, PLAN.md wins:
   - money is integer micro-tokens (`INTEGER`), not `DECIMAL`/`FLOAT` (D9)
-  - `entries` and `rates` are append-only: no `updated_at`, no soft delete, no UPDATE/DELETE (triggers block them)
+  - every table is append-only: no `updated_at`, no soft delete, no UPDATE/DELETE, enforced in code; **no triggers** (D19)
   - `entries.seq` is `INTEGER PRIMARY KEY AUTOINCREMENT` (statement order, D17); no UUID keys
+  - shared `entries` table plus one table per kind (D18); don't store values derivable from other columns
   - the schema is created in `db.ts` at startup; no reversible migration files
 - **`architecture-design`**: use it for Mermaid diagrams and ADRs. Diagrams go in `docs/architecture.md` and ADRs in `docs/adr/`. Skip its API-contract delegation to `openapi-spec-generation` (MCP tools publish their own schemas) and its Docker deployment topologies.
 - **`mcp-builder`**: use the TypeScript SDK guidance with the stdio transport. Skip the Python, streamable-HTTP, multi-tenant and production-deployment references.
-- **`code-reviewer`** (skill, plus the read-only agent in `.claude/agents/code-reviewer.md`, which preloads it): use it to review diffs against `reference/code-review-checklist.md` and its Output Contract. Read its Architecture rules with this mapping: handler = `src/mcp/server.ts`, service = `src/core/`, repository = `src/db.ts`. `repository-owns-connection` is the "DB handle flows inward" rule. Skip the **HTTP Status** and **API Spec** sections (no HTTP layer, no OpenAPI spec) and the `accessibility`/`unnecessary-rerenders` rules (no UI). Add these project rules: any `number`/float used for an amount is 🔴, as is any UPDATE/DELETE on `entries` or `rates` and any write to stdout from the server.
+- **`code-reviewer`** (skill, plus the read-only agent in `.claude/agents/code-reviewer.md`, which preloads it): use it to review diffs against `reference/code-review-checklist.md` and its Output Contract. Read its Architecture rules with this mapping: handler = `src/mcp/server.ts`, service = `src/core/`, repository = `src/db.ts`. `repository-owns-connection` is the "DB handle flows inward" rule. Skip the **HTTP Status** and **API Spec** sections (no HTTP layer, no OpenAPI spec) and the `accessibility`/`unnecessary-rerenders` rules (no UI). Add these project rules: any `number`/float used for an amount is 🔴, as is any UPDATE/DELETE/REPLACE on any table, any database trigger, any `node:sqlite` import outside `src/db.ts`, and any write to stdout from the server.

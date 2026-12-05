@@ -1,0 +1,32 @@
+{
+  "name": "agent-metering-mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Append-only token ledger for AI agent usage, served over MCP (stdio)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "agent-metering-mcp-server": "dist/mcp/server.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "tsx scripts/seed.ts",
+    "scenario": "tsx scripts/scenario.ts",
+    "inspect": "npm run build && npx @modelcontextprotocol/inspector node dist/mcp/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "24.19.4",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

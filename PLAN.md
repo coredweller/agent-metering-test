@@ -26,20 +26,27 @@ that capture the language and decisions settled in this session.
 | D15 | A rate needs a model name, input price and output price, each strictly > 0. Note: free models would call for stricter access controls |
 | D16 | No `create_account`. A grant to an unknown account ID creates the account in the same transaction (ID trimmed, case-sensitive). A grant amount must be > 0 (UC-01/FR-01): a missing, zero or negative amount is rejected with `INVALID_INPUT` and nothing is recorded. An account therefore always starts with a positive grant. A rejected grant (invalid input or conflict) creates no account. An account persists even if its grants are later corrected to 0. Usage, corrections and queries for an unknown account are rejected with `ACCOUNT_NOT_FOUND` (matches UC-01) |
 | D17 | Statement order = recording sequence (monotonic), which is stable by construction |
+| D18 | Schema is a shared `entries` table (one row per ledger entry: seq, account, kind, signed amount) plus one table per kind (`grants`, `charges`, `corrections`) and `idempotency_keys`. No column is NULL just because of the row's kind. Values derivable from other columns (a charge's model, its input/output split) are not stored |
+| D19 | **No database triggers.** Append-only is enforced in code: only `src/db.ts` holds the SQLite connection, and it exposes no UPDATE, DELETE, REPLACE or upsert-update. A guard test fails if any appears. Derived amounts (charge = tokens × rate, correction = target − effective) are computed and checked in `src/core`. CHECK, UNIQUE and FOREIGN KEY constraints stay |
 
 ## Docs to write first (domain-modeling)
 - `GLOSSARY.md`: the PRD terms (Account, Token, Model token, Execution, Usage event, Rate, Grant, Charge, Correction, Statement), sharpened by the decisions above, plus **Overdrawn**, **Effective amount** (an entry's original amount plus its corrections), **Rate version**, **Idempotency ID**, and **Micro-token** (the smallest unit of a token). No implementation detail.
 - `docs/adr/0001-exact-integer-micro-tokens.md`: D1/D9 (vs per-charge rounding and arbitrary decimals).
 - `docs/adr/0002-mcp-only-single-profile.md`: D3 (vs HTTP ingest and three profiles). Records that record_usage and the operator tools are visible to the owner's assistant, as an accepted risk while auth is out of scope.
-- `docs/adr/0003-append-only-ledger-target-corrections.md`: D8/D12 (no in-place edits, derived balance).
+- `docs/adr/0003-append-only-ledger-target-corrections.md`: D8/D12/D18/D19 (no in-place edits, derived balance, base + kind tables, append-only enforced in code with no triggers).
 
 ## Architecture
-- **`src/db.ts`**: `node:sqlite` (Node ≥ 22.13, no native deps). Tables:
+- **`src/db.ts`**: `node:sqlite` (Node ≥ 22.13, no native deps). The only module that imports `node:sqlite`; `Db` is an opaque handle, so nothing outside this file can run SQL. Tables (D18), all `STRICT`:
   - `accounts(id PK, created_at)`
-  - `rates(id PK, model, input_micro_per_1k, output_micro_per_1k, created_at)`: append-only versions; the latest per model is current
-  - `entries(seq INTEGER PK AUTOINCREMENT, account_id, kind ∈ grant|charge|correction, amount_micro signed, event_id, execution_id, model, input_tokens, output_tokens, input_micro, output_micro, rate_id, corrects_seq, reason, idempotency_id, payload_hash, created_at)` with `UNIQUE(account_id, event_id)`, `UNIQUE(account_id, idempotency_id)`
-  - triggers that **block UPDATE/DELETE** on `entries` and `rates`, so append-only is enforced by the database
-  - read integers as BigInt
+  - `rates(id PK AUTOINCREMENT, model, input_micro_per_1k, output_micro_per_1k, created_at)`: append-only versions; the latest per model is current. Prices are > 0 and a multiple of 1,000 micro (≤ 3 decimals, D9)
+  - `entries(seq PK AUTOINCREMENT, account_id FK, kind ∈ grant|charge|correction, amount_micro signed, created_at, UNIQUE(seq, account_id, kind))`: balance = `SUM(amount_micro)`; grants > 0, charges ≤ 0
+  - `grants(seq PK, account_id, kind='grant', reason?)`
+  - `charges(seq PK, account_id, kind='charge', event_id, execution_id, rate_id FK, input_tokens, output_tokens, UNIQUE(account_id, event_id))`
+  - `corrections(seq PK, account_id, kind='correction', corrects_seq, corrects_kind ∈ grant|charge, target_micro ≥ 0, reason)`
+  - `idempotency_keys(account_id, idempotency_id, seq UNIQUE, kind ∈ grant|correction, PK(account_id, idempotency_id))`
+  - each kind table and `idempotency_keys` has `FK(seq, account_id, kind) → entries`, so a detail row can only attach to an entry of its own kind and account; a correction's `FK(corrects_seq, account_id, corrects_kind) → entries` stops it targeting a correction or another account's entry
+  - size limits (CHECK) keep integer maths in range: ≤ 1e12 model tokens per event, price ≤ 1,000 tokens per 1k, |amount| ≤ 1e9 tokens per entry
+  - no triggers (D19); exposes only SELECT and plain INSERT functions; read integers as BigInt
 - **`src/core/`**: pure domain operations, each run in a single transaction:
   `grant`, `setRate`, `recordUsage`, `correct`, `getBalance`, `getStatement`, `explainExecution`, `listRates`.
   There is no `createAccount`: after validation, `grant` inserts the `accounts` row inside its transaction if it is missing (`INSERT ... ON CONFLICT DO NOTHING`).
@@ -65,8 +72,8 @@ Agents learn how to use the server in two layers:
   - A closing note that, because of D3 (single profile), these persona boundaries are guidance only and are not enforced (see ADR 0002).
 
 ## Diagrams (`docs/architecture.md`, Mermaid, linked from the README)
-- **Architecture** (`flowchart`): the 3 personas → their AI assistant or the runtime → MCP stdio → `src/mcp/server.ts` → `src/core/*` (+ `money.ts`) → SQLite (`accounts`, `rates`, `entries`) with the append-only triggers marked.
-- **Domain model** (`erDiagram`): Account 1–* Entry; Rate 1–* Charge (rate version); Correction *–1 original Entry.
+- **Architecture** (`flowchart`): the 3 personas → their AI assistant or the runtime → MCP stdio → `src/mcp/server.ts` → `src/core/*` (+ `money.ts`) → `src/db.ts` (insert/select only) → SQLite (`accounts`, `rates`, `entries`, `grants`, `charges`, `corrections`, `idempotency_keys`).
+- **Domain model** (`erDiagram`): Account 1–* Entry; Entry 1–0..1 Grant / Charge / Correction; Rate 1–* Charge (rate version); Correction *–1 original Entry; Entry 1–0..1 Idempotency key.
 - **API journeys** (`sequenceDiagram`, one per journey):
   1. Operator: first grant creates the account (UC-01/FR-01, D16)
   2. Operator: set the rate, then change it (FR-02, D5)
@@ -90,6 +97,7 @@ Both tools exercise the **real** MCP server over stdio, not `src/core` directly.
 ## Tests (Vitest)
 - One suite per FR (FR-01 to FR-05) using the PRD's input/output examples verbatim, plus every exception path, asserting that nothing is recorded on rejection.
 - Account creation (D16): the first grant creates the account; a missing, 0 or negative grant to a new account is rejected with `INVALID_INPUT` and leaves no account row (nor does any other rejected grant); correcting a grant to 0 is still allowed and the account remains; usage, corrections and queries for an unknown account return `ACCOUNT_NOT_FOUND`; replaying the first grant creates no duplicate.
+- Append-only guard (D19): no SQL in `src/` contains UPDATE, DELETE, REPLACE or DROP; only `src/db.ts` imports `node:sqlite`; every `entries` row has exactly one kind row after each operation.
 - NFR suite: **25** randomized small events checked against an independent BigInt hand calculation; repeated retries leave the balance unchanged; the SUM recomputed from the statement equals getBalance. (Increase 25 only if a case for it is made to the user.)
 - MCP smoke test (FR-06) through the SDK's in-memory transport: balance, explain_execution, and the not-found messages; the server returns non-empty `instructions`, and every tool in `tools/list` has an input schema.
 
@@ -99,7 +107,7 @@ Setup in 3 commands (`npm install`, `npm run seed`, `npm test`), then `npm run s
 ## Verification
 1. `npm test` passes: FR suites, the 25-event NFR suite and the MCP smoke test. `npm run scenario` exits 0, and `npm run inspect` opens with every tool and the server instructions visible.
 2. `npm run seed`, then connect Claude Code to the MCP server and ask about the balance (957), what run-17 cost and why, and about an unknown account or execution; then have it correct evt-1 to 40 and check the statement shows 43, +3 with its reason, and balance 960.
-3. Run sqlite3 against the DB file: `UPDATE entries ...` fails because of the append-only trigger.
+3. The append-only guard test passes: no code path can update or delete a ledger row (D19). Direct edits to the file with another tool are not prevented; ADR 0003 records this.
 4. The Mermaid diagrams in `docs/architecture.md` render in the VS Code / GitHub Markdown preview.
 5. In a fresh Claude Code session, ask a question for each persona (Owner: "why did the balance drop?"; Operator: "fix evt-1 to 40, wrong rate"; Runtime: "report evt-2 twice") and check the skill is picked up and the agent follows its workflow.
 6. Update CLAUDE.md with the real commands and architecture.
