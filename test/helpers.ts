@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { DomainError, type DomainErrorCode } from '../src/core/index.js';
-import { closeDb, type Db, openDb, tableCounts } from '../src/db/index.js';
+import { closeDb, countEntriesWithoutKindRow, type Db, openDb, tableCounts } from '../src/db/index.js';
 
 /** One token in micro-tokens: `957n * T` reads as "957 tokens". */
 export const T = 1_000_000n;
@@ -26,6 +26,17 @@ export function useFreshDb(): () => Db {
     if (db === null) throw new Error('useFreshDb(): the database is only available inside a test');
     return db;
   };
+}
+
+/**
+ * D18/D19: every `entries` row has exactly one kind row. None is missing (integrity query), and
+ * there are no extras: each kind table keys on seq and its FK pins the entry's kind, so a seq
+ * can sit in only one of them, and the kind rows add up to the entries.
+ */
+export function expectEveryEntryHasOneKindRow(db: Db): void {
+  expect(countEntriesWithoutKindRow(db)).toBe(0);
+  const counts = tableCounts(db);
+  expect(counts.grants + counts.charges + counts.corrections).toBe(counts.entries);
 }
 
 /**
