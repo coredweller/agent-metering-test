@@ -1,0 +1,42 @@
+{
+  "skill_name": "architecture-design",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "We're adding a notifications service to our platform — it needs to fan out emails, push notifications, and in-app alerts. Our backend is Java/Spring Boot and the frontend is Angular. I need the system diagram, how it'll talk to the existing services, the deployment setup for local dev, and roughly what the data model looks like for tracking notification delivery status. We're expecting maybe 50k notifications/day to start, could grow 10x within a year.",
+      "expected_output": "A system context / sequence diagram reflecting Spring Boot + Angular (not generic or wrong-stack), a docker-compose-style deployment topology, explicit NFR follow-up or capture (latency/consistency/availability targets aren't stated — should be asked or flagged), and a data-model discussion that stays at a conceptual/entity level pointing to database-schema-designer for full schema rather than writing complete SQL DDL itself.",
+      "files": [],
+      "assertions": [
+        "Response reflects the actual Java/Spring Boot + Angular stack in diagrams/text, not a generic or mismatched stack",
+        "Response asks about or explicitly flags unstated NFRs (latency, consistency, availability targets) rather than silently assuming them",
+        "Data model discussion stays conceptual/entity-level and defers detailed schema design to the database-schema-designer skill rather than producing full CREATE TABLE SQL itself",
+        "Includes a deployment topology (e.g. Docker Compose) for local dev",
+        "States the trade-off behind at least one non-obvious design choice"
+      ]
+    },
+    {
+      "id": 1,
+      "prompt": "Can you review our current architecture for the payments flow? We have a Node.js service that calls out to Stripe for charges and writes transaction records to Postgres. I'm worried it doesn't handle retries or partial failures well, and I want to know if the design actually holds up before we scale it.",
+      "expected_output": "A review that restates the current design as artifacts (context/sequence diagram of the existing flow) and explicitly diffs it against reliability/retry NFRs, naming concrete gaps (e.g. no idempotency key, no dead-letter handling) rather than generic advice or a from-scratch redesign.",
+      "files": [],
+      "assertions": [
+        "Restates the current architecture as an explicit artifact (diagram or structured description) before critiquing it",
+        "Explicitly names concrete reliability gaps relevant to retries/partial failures (e.g. idempotency keys, dead-letter queue, at-least-once delivery)",
+        "Frames the output as a gap analysis against stated concerns rather than a full from-scratch redesign",
+        "Does not silently invent NFRs the user didn't provide without flagging them as assumptions"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We're choosing between Kafka and a webhook for order-fulfillment events flowing between two Go microservices. Help me decide and document why, and also define the API contract for the webhook fallback path.",
+      "expected_output": "The decision and its rationale is drafted directly as a short ADR (Context/Decision/Consequences), the webhook contract is delegated to the openapi-spec-generation skill/format (not a bespoke YAML snippet invented inline), and any diagrams stay Go-appropriate rather than defaulting to Spring Boot/Java vocabulary.",
+      "files": [],
+      "assertions": [
+        "The technology decision is presented as a short ADR (Context/Decision/Consequences or equivalent), not unstructured ad hoc prose reasoning",
+        "The API contract follows openapi-spec-generation format (proper OpenAPI structure), not a bespoke inline YAML snippet invented on the spot",
+        "Diagrams and terminology stay Go-appropriate (no Spring Boot/WebFlux/R2DBC vocabulary leaking in)",
+        "States the trade-off between Kafka and webhook explicitly rather than just picking one"
+      ]
+    }
+  ]
+}
