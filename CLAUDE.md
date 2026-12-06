@@ -49,6 +49,7 @@ scripts/
 docs/
   adr/                    # ADRs 0001–0003
   architecture.md         # Mermaid: architecture, ER model, API journey sequences
+  verification.md         # How to verify it works: automated, manual tool checks, process, Claude Code
 GLOSSARY.md               # Domain language, no implementation detail
 .claude/skills/agent-metering/SKILL.md  # How agents (Owner, Operator, Runtime) use this server
 ```
