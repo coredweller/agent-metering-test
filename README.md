@@ -10,7 +10,7 @@ It answers the questions the three PRD personas ask:
 
 ## Quick start
 
-Requires Node.js ≥ 22.13.
+Requires Node.js ≥ 22.13, on macOS, Linux or Windows. The npm commands below are the same everywhere; on Windows they work in PowerShell, Command Prompt or Git Bash.
 
 ```bash
 npm install
@@ -49,7 +49,15 @@ Or, as a project-scoped `.mcp.json`:
 }
 ```
 
-The ledger is `data/metering.db` in the repo (the same file `npm run seed` writes to). Set `METERING_DB` to use another file, and `LOG_LEVEL` (`debug`, `info`, `warn`, `error` or `silent`) to change the logging, which goes to stderr.
+**On Windows**, use the full path with a drive letter. On the command line, either slash works:
+
+```powershell
+claude mcp add agent-metering -- node C:/Users/you/agent-metering-test/dist/mcp/server.js
+```
+
+In `.mcp.json`, write the path with forward slashes (`"C:/Users/you/agent-metering-test/dist/mcp/server.js"`) or doubled backslashes (`"C:\\Users\\you\\..."`). A single backslash is invalid JSON. Because the command is `node` itself, it needs no `cmd /c` wrapper (that is only for `npx`/`npm` commands).
+
+The ledger is `data/metering.db` in the repo (the same file `npm run seed` writes to). Set `METERING_DB` to use another file (macOS/Linux: `METERING_DB=/tmp/test.db npm run seed`; PowerShell: `$env:METERING_DB = 'C:/temp/test.db'; npm run seed`), and `LOG_LEVEL` (`debug`, `info`, `warn`, `error` or `silent`) to change the logging, which goes to stderr.
 
 Example prompts, once seeded:
 
