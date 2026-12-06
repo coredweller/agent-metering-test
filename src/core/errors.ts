@@ -1,6 +1,6 @@
 /**
- * Domain errors. Core operations throw these; src/mcp/server.ts is the only place one becomes
- * an MCP result. Anything else thrown is a bug and is reported as an internal error.
+ * Domain errors. Core operations throw these; defineTool() in src/mcp/tool.ts is the only place
+ * one becomes an MCP result. Anything else thrown is a bug and is reported as an internal error.
  */
 
 export const DOMAIN_ERROR_CODES = [
