@@ -89,7 +89,7 @@ Amounts are exact decimal strings in tokens (up to 6 decimals). Errors come back
 - [Verification](docs/verification.md): every way to check it works, from the test suites to a live Claude Code session
 - [Glossary](GLOSSARY.md): the ledger's language
 - ADRs: [0001 exact integer micro-tokens](docs/adr/0001-exact-integer-micro-tokens.md) · [0002 MCP only, single profile](docs/adr/0002-mcp-only-single-profile.md) · [0003 append-only ledger and target corrections](docs/adr/0003-append-only-ledger-target-corrections.md)
-- [PLAN.md](PLAN.md): scope and the decisions (D1–D19) settled before the build
+- [PLAN.md](PLAN.md): scope and the decisions (D1–D20)
 
 ## Design choices and accepted risks
 

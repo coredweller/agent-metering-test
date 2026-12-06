@@ -84,7 +84,23 @@ Afterwards, unset `METERING_DB` (`unset METERING_DB` or `Remove-Item Env:METERIN
 
 ## 5. The tools, by hand
 
-Run `npm run inspect`. In the Inspector, set `METERING_DB` to a throwaway path under Environment Variables, then connect.
+`npm run inspect` connects the Inspector to the default ledger, `data/metering.db`. For a throwaway ledger, start the Inspector yourself and pass `METERING_DB` with `-e`:
+
+```bash
+# bash
+npm run build
+npx @modelcontextprotocol/inspector@2.18.0 -e METERING_DB=/tmp/amt-inspect.db node dist/mcp/server.js
+# PowerShell
+npm run build
+npx @modelcontextprotocol/inspector@2.18.0 -e "METERING_DB=$env:TEMP\amt-inspect.db" node dist/mcp/server.js
+```
+
+Two ways that look like they should work, but don't:
+
+- **Setting `METERING_DB` in your shell first.** The Inspector starts the server with only a fixed list of system variables (`PATH`, `APPDATA` and the like) plus the ones given with `-e`. Your shell's other variables never reach the server.
+- **`npm run inspect -- -e …`.** npm appends the extra arguments after `dist/mcp/server.js`, so they go to the server, not to the Inspector.
+
+Delete the file (and its `-wal`/`-shm` siblings) when done.
 
 First, check the server itself:
 

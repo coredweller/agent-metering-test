@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **agent-metering-test**: an append-only token ledger for AI agent usage (grants, rates, charges, corrections), reached by AI assistants over MCP. Node.js ≥ 24.10 (for `node:sqlite`'s `setAuthorizer`), TypeScript, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (stdio transport), `node:sqlite`, Zod, Vitest.
 
-`PLAN.md` is the source of truth for scope, decisions (D1–D19) and architecture; the PRD is the source of truth for requirements. `GLOSSARY.md` is the domain language: use its terms in code, messages and docs. Decisions that are hard to reverse live in `docs/adr/`.
+`PLAN.md` is the source of truth for scope, decisions (D1–D20) and architecture; the PRD is the source of truth for requirements. `GLOSSARY.md` is the domain language: use its terms in code, messages and docs. Decisions that are hard to reverse live in `docs/adr/`.
 
 ## Commands
 

@@ -28,6 +28,7 @@ that capture the language and decisions settled in this session.
 | D17 | Statement order = recording sequence (monotonic), which is stable by construction |
 | D18 | Schema is a shared `entries` table (one row per ledger entry: seq, account, kind, signed amount) plus one table per kind (`grants`, `charges`, `corrections`) and `idempotency_keys`. No column is NULL just because of the row's kind. Values derivable from other columns (a charge's model, its input/output split) are not stored |
 | D19 | **No database triggers.** Append-only is enforced in code: only `src/db.ts` holds the SQLite connection, and it exposes no UPDATE, DELETE, REPLACE or upsert-update. A guard test fails if any appears. Derived amounts (charge = tokens × rate, correction = target − effective) are computed and checked in `src/core`. CHECK, UNIQUE and FOREIGN KEY constraints stay |
+| D20 | A rate is at most **1,000 tokens per 1,000 model tokens** (1 token per model token), for input and output alike. This is a sanity limit against units mistakes (a price per model token entered as per 1,000, or a price entered in micro-tokens), not overflow protection: charges are computed as BigInt, and the per-entry limit (\|amount\| ≤ 1e9 tokens) is what keeps stored amounts in range. Accepted consequence: the higher a model's rate, the fewer model tokens fit in one event before its charge passes the per-entry limit and `record_usage` rejects it with `INVALID_INPUT` (1e9 model tokens at the cap; 1e8 at 10,000 per 1k). Raise the cap only if a token becomes a much smaller unit than a model token. The CHECK is fixed when a ledger file is created, so existing files would have to be recreated |
 
 ## Docs to write first (domain-modeling)
 - `GLOSSARY.md`: the PRD terms (Account, Token, Model token, Execution, Usage event, Rate, Grant, Charge, Correction, Statement), sharpened by the decisions above, plus **Overdrawn**, **Effective amount** (an entry's original amount plus its corrections), **Rate version**, **Idempotency ID**, and **Micro-token** (the smallest unit of a token). No implementation detail.
@@ -45,7 +46,7 @@ that capture the language and decisions settled in this session.
   - `corrections(seq PK, account_id, kind='correction', corrects_seq, corrects_kind ∈ grant|charge, target_micro ≥ 0, reason)`
   - `idempotency_keys(account_id, idempotency_id, seq UNIQUE, kind ∈ grant|correction, PK(account_id, idempotency_id))`
   - each kind table and `idempotency_keys` has `FK(seq, account_id, kind) → entries`, so a detail row can only attach to an entry of its own kind and account; a correction's `FK(corrects_seq, account_id, corrects_kind) → entries` stops it targeting a correction or another account's entry
-  - size limits (CHECK) keep integer maths in range: ≤ 1e12 model tokens per event, price ≤ 1,000 tokens per 1k, |amount| ≤ 1e9 tokens per entry
+  - size limits (CHECK): ≤ 1e12 model tokens per event and |amount| ≤ 1e9 tokens per entry keep integer maths in range; price ≤ 1,000 tokens per 1k is a sanity limit (D20)
   - no triggers (D19); exposes only SELECT and plain INSERT functions; read integers as BigInt
 - **`src/core/`**: pure domain operations, each run in a single transaction:
   `grant`, `setRate`, `recordUsage`, `correct`, `getBalance`, `getStatement`, `explainExecution`, `listRates`.
