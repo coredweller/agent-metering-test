@@ -5,8 +5,8 @@
  * only module that imports `node:sqlite` at runtime, and the connection never leaves src/db.
  * Callers outside src/db hold an opaque `Db` handle and can only call what src/db/index.ts
  * exports, which is SELECTs and plain INSERTs. At runtime, `reader`/`writer` refuse any other
- * statement, and where Node's SQLite has an authorizer (`setAuthorizer`, Node ≥ 24.10), SQLite
- * itself refuses anything but reads and inserts once the schema exists. test/append-only.test.ts
+ * statement, and a SQLite authorizer (`setAuthorizer`, the reason for Node ≥ 24.10) makes SQLite
+ * itself refuse anything but reads and inserts once the schema exists. test/append-only.test.ts
  * guards all of this.
  */
 import { mkdirSync } from 'node:fs';
@@ -66,8 +66,8 @@ export function openDb(path: string): Db {
     connection.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
     connection.exec('PRAGMA journal_mode = WAL');
     connection.exec(SCHEMA);
-    // Node < 24.10 has no authorizer; reader()/writer() still check every statement there.
-    if (typeof connection.setAuthorizer === 'function') connection.setAuthorizer(appendOnlyAuthorizer);
+    // Installed after the schema exists: from here on, SQLite denies anything but reads and inserts.
+    connection.setAuthorizer(appendOnlyAuthorizer);
   } catch (error) {
     logger.error('database open failed', { err: error, path });
     connection.close();

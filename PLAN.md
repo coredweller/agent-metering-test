@@ -36,7 +36,7 @@ that capture the language and decisions settled in this session.
 - `docs/adr/0003-append-only-ledger-target-corrections.md`: D8/D12/D18/D19 (no in-place edits, derived balance, base + kind tables, append-only enforced in code with no triggers).
 
 ## Architecture
-- **`src/db.ts`**: `node:sqlite` (Node ≥ 22.13, no native deps). The only module that imports `node:sqlite`; `Db` is an opaque handle, so nothing outside this file can run SQL. Tables (D18), all `STRICT`:
+- **`src/db.ts`**: `node:sqlite` (Node ≥ 24.10 for `setAuthorizer`, no native deps). The only module that imports `node:sqlite`; `Db` is an opaque handle, so nothing outside this file can run SQL. Tables (D18), all `STRICT`:
   - `accounts(id PK, created_at)`
   - `rates(id PK AUTOINCREMENT, model, input_micro_per_1k, output_micro_per_1k, created_at)`: append-only versions; the latest per model is current. Prices are > 0 and a multiple of 1,000 micro (≤ 3 decimals, D9)
   - `entries(seq PK AUTOINCREMENT, account_id FK, kind ∈ grant|charge|correction, amount_micro signed, created_at, UNIQUE(seq, account_id, kind))`: balance = `SUM(amount_micro)`; grants > 0, charges ≤ 0

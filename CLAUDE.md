@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**agent-metering-test**: an append-only token ledger for AI agent usage (grants, rates, charges, corrections), reached by AI assistants over MCP. Node.js ≥ 22.13, TypeScript, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (stdio transport), `node:sqlite`, Zod, Vitest.
+**agent-metering-test**: an append-only token ledger for AI agent usage (grants, rates, charges, corrections), reached by AI assistants over MCP. Node.js ≥ 24.10 (for `node:sqlite`'s `setAuthorizer`), TypeScript, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (stdio transport), `node:sqlite`, Zod, Vitest.
 
 `PLAN.md` is the source of truth for scope, decisions (D1–D19) and architecture; the PRD is the source of truth for requirements. `GLOSSARY.md` is the domain language: use its terms in code, messages and docs. Decisions that are hard to reverse live in `docs/adr/`.
 
@@ -61,7 +61,7 @@ GLOSSARY.md               # Domain language, no implementation detail
 
 **Exact money.** Amounts are integer micro-tokens held as `bigint` (1 token = 1,000,000). Never use `number` or floats for amounts or charges. Charges are computed as `tokens × rate_micro_per_1k / 1000`, input and output separately.
 
-**Append-only ledger, enforced in code, no triggers (D19).** Nothing is updated or deleted, in any table. **Never add database triggers.** `src/db/connection.ts` is the only module that imports `node:sqlite`, and the connection never leaves `src/db/`; `Db` is an opaque handle. Code outside `src/db/` imports only `src/db/index.ts`, which exposes only SELECTs and plain INSERTs (no UPDATE, DELETE, `INSERT OR REPLACE` or `ON CONFLICT DO UPDATE`; `ON CONFLICT DO NOTHING` is allowed). At runtime `reader()` runs only a single SELECT and `writer()` only a single plain INSERT inside `withTransaction(db, 'write', …)`. On Node ≥ 24.10 a SQLite authorizer also denies everything but reads and inserts (an API on the connection, not a trigger). `test/append-only.test.ts` enforces all of this. Balance is `SUM(entries.amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry; core computes and checks derived amounts.
+**Append-only ledger, enforced in code, no triggers (D19).** Nothing is updated or deleted, in any table. **Never add database triggers.** `src/db/connection.ts` is the only module that imports `node:sqlite`, and the connection never leaves `src/db/`; `Db` is an opaque handle. Code outside `src/db/` imports only `src/db/index.ts`, which exposes only SELECTs and plain INSERTs (no UPDATE, DELETE, `INSERT OR REPLACE` or `ON CONFLICT DO UPDATE`; `ON CONFLICT DO NOTHING` is allowed). At runtime `reader()` runs only a single SELECT and `writer()` only a single plain INSERT inside `withTransaction(db, 'write', …)`. A SQLite authorizer on the connection also denies everything but reads and inserts (an API on the connection, not a trigger). `test/append-only.test.ts` enforces all of this. Balance is `SUM(entries.amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry; core computes and checks derived amounts.
 
 **DB handle flows inward.** Core operations take the database handle as a parameter and never open their own. The entry point opens the database, passes it in, and closes it on shutdown (idempotent close).
 

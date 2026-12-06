@@ -205,20 +205,17 @@ describe('D19 append-only guard: SQLite authorizer', () => {
     expect(appendOnlyAuthorizer(action, arg1)).toBe(constants.SQLITE_OK);
   });
 
-  it.skipIf(typeof DatabaseSync.prototype.setAuthorizer !== 'function')(
-    'is installed on an open ledger: a statement that passes the text checks is still refused by SQLite',
-    () => {
-      const db = openDb(':memory:');
-      try {
-        // A table-valued pragma has no PRAGMA keyword for the text check to see; the authorizer denies it.
-        expect(() => withTransaction(db, 'read', () => reader(db, "SELECT name FROM pragma_table_info('entries')").all())).toThrow(
-          /not authorized/,
-        );
-      } finally {
-        closeDb(db);
-      }
-    },
-  );
+  it('is installed on an open ledger: a statement that passes the text checks is still refused by SQLite', () => {
+    const db = openDb(':memory:');
+    try {
+      // A table-valued pragma has no PRAGMA keyword for the text check to see; the authorizer denies it.
+      expect(() => withTransaction(db, 'read', () => reader(db, "SELECT name FROM pragma_table_info('entries')").all())).toThrow(
+        /not authorized/,
+      );
+    } finally {
+      closeDb(db);
+    }
+  });
 });
 
 describe('D19 append-only guard: database', () => {
