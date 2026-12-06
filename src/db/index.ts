@@ -9,6 +9,7 @@ export { findCurrentRate, insertRate, listCurrentRates, listRateHistory, type Ne
 export type { ChargeRow, CorrectableKind, CorrectionRow, EntryKind, EntryRow, GrantRow } from './entry-rows.js';
 export {
   countEntries,
+  type ExecutionTotals,
   findChargeByEventId,
   findEntry,
   findEntryByIdempotencyId,
@@ -18,6 +19,7 @@ export {
   type StatementRow,
   sumAccount,
   sumCorrections,
+  sumExecution,
 } from './entry-queries.js';
 export { insertCharge, insertCorrection, insertGrant, type NewCharge, type NewCorrection, type NewGrant } from './entry-inserts.js';
 export { countEntriesWithoutKindRow, tableCounts } from './integrity.js';

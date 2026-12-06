@@ -16,7 +16,7 @@
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "scenario": "tsx scripts/scenario.ts",
-    "inspect": "npm run build && npx @modelcontextprotocol/inspector node dist/mcp/server.js"
+    "inspect": "npm run build && npx @modelcontextprotocol/inspector@2.18.0 node dist/mcp/server.js"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

@@ -73,7 +73,7 @@ In this repo, Claude Code also loads the [agent-metering skill](.claude/skills/a
 | Tool | Persona | What it does |
 |---|---|---|
 | `get_balance` | Owner | Balance, and whether the account is overdrawn |
-| `explain_execution` | Owner | An execution's cost, with each event, its rate version and any corrections |
+| `explain_execution` | Owner | An execution's cost, with each event, its rate version and any corrections (events paged; totals cover the whole execution) |
 | `get_statement` | Owner, Operator | Entries in recording order with the balance after each, paged |
 | `grant` | Operator | Adds tokens; the first grant creates the account |
 | `set_rate` | Operator | Sets a model's price per 1,000 input and output model tokens, as a new rate version |
@@ -93,7 +93,7 @@ Amounts are exact decimal strings in tokens (up to 6 decimals). Errors come back
 ## Design choices and accepted risks
 
 - **One MCP profile for everyone.** Every connected client sees every tool. The PRD permits this as a builder's choice, and without authentication separate profiles could not be enforced anyway. Authentication is out of scope (PRD §8), so the PRD §9 assumption that usage arrives only from the trusted runtime is **not enforced**: any connected assistant could record usage, grant or correct. Every such write is a visible, attributable ledger entry. See [ADR 0002](docs/adr/0002-mcp-only-single-profile.md).
-- **Append-only, enforced in code.** No code path can update or delete a row, and a guard test keeps it that way. Someone editing the SQLite file directly with another tool is not prevented ([ADR 0003](docs/adr/0003-append-only-ledger-target-corrections.md)).
+- **Append-only, enforced in code.** No code path can update or delete a row: the database layer refuses any statement but a read or an insert (and, on Node ≥ 24.10, so does SQLite itself through an authorizer), and a guard test keeps it that way. Someone editing the SQLite file directly with another tool is not prevented ([ADR 0003](docs/adr/0003-append-only-ledger-target-corrections.md)).
 - **Negative balances are allowed.** Usage is always recorded, and the account is reported as overdrawn.
 - **No rate, no charge.** Usage on an unpriced model is rejected and the runtime retries once a rate is set.
 

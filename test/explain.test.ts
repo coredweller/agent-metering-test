@@ -55,6 +55,28 @@ describe('explainExecution (Owner: "why did our balance drop after run-17?", D14
     expect(explained.effectiveMicro).toBe(43n * T);
   });
 
+  it('pages the events, while the costs and corrections cover the whole execution', () => {
+    seedPrdScenario(db());
+    recordUsage(db(), { ...EVT_1, eventId: 'evt-2', inputTokens: 1_000, outputTokens: 1_000 }); // 8
+    recordUsage(db(), { ...EVT_1, eventId: 'evt-3', inputTokens: 500, outputTokens: 500 }); // 1 + 3 = 4
+    correct(db(), { accountId: ACME, eventId: 'evt-3', targetAmount: '1', reason: 'partial refund' });
+
+    const first = explainExecution(db(), { accountId: ACME, executionId: 'run-17', limit: 2 });
+    expect(first.charges.map((item) => item.charge.eventId)).toEqual(['evt-1', 'evt-2']);
+    expect(first).toMatchObject({ total: 3, limit: 2, offset: 0, hasMore: true, nextOffset: 2 });
+    expect(first.originalMicro).toBe(55n * T);
+    expect(first.effectiveMicro).toBe(52n * T);
+
+    const second = explainExecution(db(), { accountId: ACME, executionId: 'run-17', limit: 2, offset: 2 });
+    expect(second).toMatchObject({ total: 3, hasMore: false, nextOffset: null, originalMicro: 55n * T, effectiveMicro: 52n * T });
+    expect(second.charges.map((item) => [item.charge.eventId, item.effectiveMicro, item.corrections.length])).toEqual([
+      ['evt-3', 1n * T, 1],
+    ]);
+
+    const past = explainExecution(db(), { accountId: ACME, executionId: 'run-17', offset: 10 });
+    expect(past).toMatchObject({ charges: [], total: 3, hasMore: false, nextOffset: null, effectiveMicro: 52n * T });
+  });
+
   it('says plainly when the execution does not exist (ENTRY_NOT_FOUND)', () => {
     seedPrdScenario(db());
     const error = expectRejected(db(), 'ENTRY_NOT_FOUND', () =>

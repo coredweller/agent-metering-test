@@ -5,12 +5,12 @@ import {
   type GrantRow,
   insertAccountIfMissing,
   insertGrant,
-  sumAccount,
   withTransaction,
 } from '../db/index.js';
 import { DomainError, invalidInput } from './errors.js';
 import { toAccountId, toOptionalIdempotencyId } from './ids.js';
 import { formatTokens, parseAmount } from './money.js';
+import { balanceOf, type BalanceState } from './queries.js';
 import { optionalText } from './validate.js';
 
 export interface GrantInput {
@@ -21,12 +21,11 @@ export interface GrantInput {
   readonly idempotencyId?: string | undefined;
 }
 
-export interface GrantResult {
+export interface GrantResult extends BalanceState {
   readonly grant: GrantRow;
   readonly accountCreated: boolean;
   /** True when this call repeated an earlier one with the same idempotency ID; nothing new was recorded. */
   readonly replayed: boolean;
-  readonly balanceMicro: bigint;
 }
 
 export function grant(db: Db, input: GrantInput): GrantResult {
@@ -53,11 +52,11 @@ export function grant(db: Db, input: GrantInput): GrantResult {
               'Nothing was recorded. Use a new idempotency_id for a new request.',
           );
         }
-        return { grant: earlier, accountCreated: false, replayed: true, balanceMicro: sumAccount(db, accountId) };
+        return { grant: earlier, accountCreated: false, replayed: true, ...balanceOf(db, accountId) };
       }
     }
     const accountCreated = insertAccountIfMissing(db, accountId);
     const row = insertGrant(db, { accountId, amountMicro, reason, idempotencyId });
-    return { grant: row, accountCreated, replayed: false, balanceMicro: sumAccount(db, accountId) };
+    return { grant: row, accountCreated, replayed: false, ...balanceOf(db, accountId) };
   });
 }

@@ -50,7 +50,7 @@ export function registerUsageTools(server: McpServer, db: Db): void {
         summary:
           `${what} ${formatTokens(price.totalMicro)} (input ${formatTokens(price.inputMicro)} + output ${formatTokens(price.outputMicro)}) ` +
           `for ${charge.eventId} on ${charge.executionId}, ${charge.rate.model} rate v${charge.rate.id}. ` +
-          `Balance: ${formatTokens(result.balanceMicro)}${result.balanceMicro < 0n ? ' (overdrawn)' : ''}.`,
+          `Balance: ${formatTokens(result.balanceMicro)}${result.overdrawn ? ' (overdrawn)' : ''}.`,
         data: {
           account_id: charge.accountId,
           replayed: result.replayed,
@@ -59,7 +59,7 @@ export function registerUsageTools(server: McpServer, db: Db): void {
           output_cost: formatTokens(price.outputMicro),
           cost: formatTokens(price.totalMicro),
           balance: formatTokens(result.balanceMicro),
-          overdrawn: result.balanceMicro < 0n,
+          overdrawn: result.overdrawn,
         },
       };
     },

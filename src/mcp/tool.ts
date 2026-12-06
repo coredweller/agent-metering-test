@@ -48,7 +48,7 @@ export function failure(tool: string, error: unknown): CallToolResult {
     logger.info('tool rejected', { tool, code: error.code, message: error.message });
     return { content: [{ type: 'text', text: `${error.code}: ${error.message}\n${NEXT_STEP[error.code]}` }], isError: true };
   }
-  logger.error('tool failed unexpectedly', { tool, error });
+  logger.error('tool failed unexpectedly', { tool, err: error });
   return {
     content: [
       {

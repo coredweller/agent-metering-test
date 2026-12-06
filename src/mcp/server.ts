@@ -14,7 +14,7 @@ function main(): void {
   const config = loadConfig(process.env);
   const db = openDb(config.dbPath);
   const handle = serveStdio(() => createServer(db), {
-    onerror: (error) => logger.error('mcp transport error', { error }),
+    onerror: (error) => logger.error('mcp transport error', { err: error }),
   });
   logger.info('mcp server listening on stdio', { ...SERVER_INFO, dbPath: config.dbPath });
 
@@ -25,11 +25,18 @@ function main(): void {
     logger.info('shutting down', { reason });
     handle
       .close()
-      .catch((error: unknown) => logger.error('error closing the mcp connection', { error }))
+      .catch((error: unknown) => logger.error('error closing the mcp connection', { err: error }))
       .finally(() => {
-        closeDb(db);
+        let code = 0;
+        try {
+          closeDb(db);
+        } catch (error) {
+          logger.error('error closing the database', { err: error });
+          code = 1;
+        }
         // On a signal the open stdin would keep the process alive; on stdin end it exits by itself.
-        if (exit) process.exit(0);
+        if (exit) process.exit(code);
+        else process.exitCode = code;
       });
   };
 
@@ -41,6 +48,6 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  logger.error('mcp server failed to start', { error });
+  logger.error('mcp server failed to start', { err: error });
   process.exitCode = 1;
 }

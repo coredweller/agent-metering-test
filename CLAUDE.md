@@ -37,7 +37,9 @@ src/
                           #   correct, getBalance, getStatement, explainExecution. No MCP imports
   core/money.ts           # Decimal string ⇄ micro-token BigInt. The only place amounts are parsed or formatted
   core/errors.ts          # DomainError and its codes
-  db/connection.ts        # The only node:sqlite import: open/close (WAL), transactions, opaque Db handle
+  core/paging.ts          # limit/offset paging shared by the statement and explain_execution
+  db/connection.ts        # The only node:sqlite import: open/close (WAL), transactions, opaque Db handle,
+                          #   runtime append-only checks (statement checks + SQLite authorizer)
   db/schema.ts            # CREATE TABLE … STRICT, created at startup; LIMITS; no triggers
   db/index.ts             # The public surface of src/db: SELECT and plain INSERT functions only
   config.ts, logger.ts    # METERING_DB / LOG_LEVEL; the one stderr JSON logger
@@ -59,7 +61,7 @@ GLOSSARY.md               # Domain language, no implementation detail
 
 **Exact money.** Amounts are integer micro-tokens held as `bigint` (1 token = 1,000,000). Never use `number` or floats for amounts or charges. Charges are computed as `tokens × rate_micro_per_1k / 1000`, input and output separately.
 
-**Append-only ledger, enforced in code, no triggers (D19).** Nothing is updated or deleted, in any table. **Never add database triggers.** `src/db/connection.ts` is the only module that imports `node:sqlite`, and the connection never leaves `src/db/`; `Db` is an opaque handle. Code outside `src/db/` imports only `src/db/index.ts`, which exposes only SELECTs and plain INSERTs (no UPDATE, DELETE, `INSERT OR REPLACE` or `ON CONFLICT DO UPDATE`; `ON CONFLICT DO NOTHING` is allowed). `test/append-only.test.ts` enforces this. Balance is `SUM(entries.amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry; core computes and checks derived amounts.
+**Append-only ledger, enforced in code, no triggers (D19).** Nothing is updated or deleted, in any table. **Never add database triggers.** `src/db/connection.ts` is the only module that imports `node:sqlite`, and the connection never leaves `src/db/`; `Db` is an opaque handle. Code outside `src/db/` imports only `src/db/index.ts`, which exposes only SELECTs and plain INSERTs (no UPDATE, DELETE, `INSERT OR REPLACE` or `ON CONFLICT DO UPDATE`; `ON CONFLICT DO NOTHING` is allowed). At runtime `reader()` runs only a single SELECT and `writer()` only a single plain INSERT inside `withTransaction(db, 'write', …)`. On Node ≥ 24.10 a SQLite authorizer also denies everything but reads and inserts (an API on the connection, not a trigger). `test/append-only.test.ts` enforces all of this. Balance is `SUM(entries.amount_micro)`, never stored. Corrections record the difference to a target amount and always point at the original entry; core computes and checks derived amounts.
 
 **DB handle flows inward.** Core operations take the database handle as a parameter and never open their own. The entry point opens the database, passes it in, and closes it on shutdown (idempotent close).
 
@@ -73,7 +75,7 @@ Strict mode plus `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noIm
 
 ## Tests
 
-Vitest. One suite per FR (FR-01 to FR-05) using the PRD's examples verbatim, an NFR suite (randomized events against a BigInt hand calculation, retries, statement SUM = balance), the append-only guard (`test/append-only.test.ts`), and an MCP smoke test through the SDK's in-memory transport. Each test uses a fresh temp database. Every rejection path asserts that nothing was recorded. Use `it.each` for boundary values. Never use `as any` in tests.
+Vitest. One suite per FR (FR-01 to FR-05) using the PRD's examples verbatim, an NFR suite (randomized events against a BigInt hand calculation, retries, statement SUM = balance), the append-only guard (`test/append-only.test.ts`), a limits suite (`test/limits.test.ts`, exact max accepted and max + 1 rejected), and an MCP smoke test through the SDK's in-memory transport. Each test uses a fresh temp database. Every rejection path asserts that nothing was recorded. Use `it.each` for boundary values. Never use `as any` in tests.
 
 ## Skills
 

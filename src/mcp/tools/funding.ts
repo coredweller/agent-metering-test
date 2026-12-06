@@ -49,7 +49,7 @@ export function registerFundingTools(server: McpServer, db: Db): void {
           replayed: result.replayed,
           entry: grantEntry(result.grant),
           balance: formatTokens(result.balanceMicro),
-          overdrawn: result.balanceMicro < 0n,
+          overdrawn: result.overdrawn,
         },
       };
     },
@@ -104,7 +104,7 @@ export function registerFundingTools(server: McpServer, db: Db): void {
           effective_before: formatTokens(result.effectiveBeforeMicro),
           effective_after: formatTokens(result.effectiveAfterMicro),
           balance: formatTokens(result.balanceMicro),
-          overdrawn: result.balanceMicro < 0n,
+          overdrawn: result.overdrawn,
         },
       };
     },
