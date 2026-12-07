@@ -131,6 +131,14 @@ Then make these calls in order on the empty ledger. Every error result has `isEr
 | 11 | Same call again | `unchanged: true`, no new version |
 | 12 | Prices `"0.0001"`, `"1000.001"`, `"0"` | `INVALID_INPUT` (at most 3 decimals, 0.001 to 1,000) |
 
+**Leaving out an optional field.** The Inspector's form sends an empty string (`""`) for an optional text field left blank. It doesn't leave the field out. The server rejects a blank name, so `list_rates` with the model box empty returns `INVALID_INPUT: model must not be empty`. To make the call with no model at all, use the Inspector's CLI mode against the same ledger:
+
+```bash
+npx @modelcontextprotocol/inspector@2.18.0 --cli -e METERING_DB=/tmp/amt-inspect.db --method tools/call --tool-name list_rates node dist/mcp/server.js
+```
+
+In PowerShell, write the `-e` argument as `"METERING_DB=$env:TEMP\amt-inspect.db"`. The CLI sends only the arguments you give it, set with `--tool-arg key=value` or `--tool-args-json '{…}'`. It exits with code 5 when the tool returns an error.
+
 **Usage**
 
 `evt-1` means: account `acme`, event_id `evt-1`, execution_id `run-17`, model `model-a`, input_tokens `12500`, output_tokens `3000`.
@@ -151,7 +159,7 @@ Then make these calls in order on the empty ledger. Every error result has `isEr
 |---|---|---|
 | 20 | `set_rate` model-a, `"3"` in, `"9"` out | `model-a v2`, replacing v1 |
 | 21 | `list_rates` with model `model-a` | `scope: history`, versions v1 and v2 |
-| 22 | `list_rates` with no model | `scope: current`, model-a v2 only |
+| 22 | `list_rates` with no model (see "Leaving out an optional field" above) | `scope: current`, model-a v2 only |
 | 23 | `record_usage` event_id `evt-3`, execution_id `run-18`, same tokens | Cost 64.5 (37.5 + 27) at rate v2, balance 892.5 |
 | 24 | `explain_execution` acme `run-17` | Still 43, at rate v1 (existing charges keep their rate) |
 | 25 | `explain_execution` acme `RUN-17` | `ENTRY_NOT_FOUND` (execution IDs are case-sensitive) |
